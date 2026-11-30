@@ -39,7 +39,7 @@ SUB_PYTHON_ONLY = "true" == "true"
 PY_REPL_DENY = "true" == "true"   # false(프로젝트 예외)면 `python -` 허용, 단독 python·-i는 계속 거부
 VENV_PY = r"G:\workspace\PowerMate\.venv\Scripts\python.exe"
 VENV_PY_POSIX = "/g/workspace/PowerMate/.venv/Scripts/python.exe"
-TASKS_ROOT = os.environ.get("TASKS_ROOT", r"C:\Users\curta\AppData\Local\Temp\claude\G--workspace-PowerMate")
+TASKS_ROOT = os.environ.get("TASKS_ROOT", r"C:\Users\curta\AppData\Local\Temp\claude")  # Temp\claude — 그 아래 <해시>\<세션ID>\tasks
 BIG_MB = int(os.environ.get("LEFTOVER_BIG_MB", "100"))
 OUT_DIR = "_workspace"
 TMP_ROOT = r"G:\tmp\PowerMate"
@@ -476,18 +476,33 @@ def find_anomalies(tasks_dir: Optional[str], since_sec: float) -> List[str]:
 
 
 def _tasks_dir(d: dict) -> Optional[str]:
-    """세션의 tasks 폴더: scratchpad_dir의 형제 → session_id 폴더 → 가장 최근 세션 폴더."""
+    """세션의 tasks 폴더: scratchpad_dir의 형제 → session_id 폴더 → 가장 최근 세션 폴더.
+
+    배치는 TASKS_ROOT\\<해시>\\<세션ID>\\tasks(2026-11 이후)이고, 옛 배치 TASKS_ROOT\\<세션ID>\\tasks도 찾는다
+    (TASKS_ROOT를 옛 프로젝트 폴더로 준 경우)."""
     sp = d.get("scratchpad_dir") or ""
     if sp:
         cand = os.path.join(os.path.dirname(sp.rstrip("\\/")), "tasks")
         if os.path.isdir(cand):
             return cand
-    sid = d.get("session_id") or ""
-    if sid and os.path.isdir(os.path.join(TASKS_ROOT, sid, "tasks")):
-        return os.path.join(TASKS_ROOT, sid, "tasks")
     try:
-        dirs = [os.path.join(TASKS_ROOT, n, "tasks") for n in os.listdir(TASKS_ROOT)]
-        dirs = [p for p in dirs if os.path.isdir(p)]
+        groups = [os.path.join(TASKS_ROOT, n) for n in os.listdir(TASKS_ROOT)]
+    except OSError:
+        return None
+    sid = d.get("session_id") or ""
+    if sid:
+        for base in [TASKS_ROOT] + groups:
+            cand = os.path.join(base, sid, "tasks")
+            if os.path.isdir(cand):
+                return cand
+    dirs = [os.path.join(g, "tasks") for g in groups]
+    for g in groups:
+        try:
+            dirs += [os.path.join(g, n, "tasks") for n in os.listdir(g)]
+        except OSError:
+            continue
+    dirs = [p for p in dirs if os.path.isdir(p)]
+    try:
         return max(dirs, key=os.path.getmtime) if dirs else None
     except OSError:
         return None
