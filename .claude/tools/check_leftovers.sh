@@ -16,7 +16,7 @@
 
 PROJECT_FILTER="${PROJECT_FILTER:-PowerMate|[\\\\/]wt-|/g/tmp/PowerMate}"
 TMP_ROOT="${TMP_ROOT:-/g/tmp/PowerMate}"
-TASKS_ROOT="${TASKS_ROOT:-/c/Users/curta/AppData/Local/Temp/claude/G--workspace-PowerMate}"
+TASKS_ROOT="${TASKS_ROOT:-/c/Users/curta/AppData/Local/Temp/claude}"  # 그 아래 <해시>/<세션ID>/tasks
 BIG_MB="${LEFTOVER_BIG_MB:-100}"
 
 NAME="$1"; shift || true
@@ -31,7 +31,8 @@ while [ $# -gt 0 ]; do
   esac
 done
 if [ -z "$TASKS_DIR" ]; then
-  TASKS_DIR=$(ls -dt "$TASKS_ROOT"/*/tasks 2>/dev/null | head -n 1)
+  # 추정: 모든 세션 중 가장 최근에 바뀐 tasks 폴더(다른 프로젝트·세션을 고를 수 있다 — --tasks-dir 권장)
+  TASKS_DIR=$(ls -dt "$TASKS_ROOT"/*/*/tasks "$TASKS_ROOT"/*/tasks 2>/dev/null | head -n 1)
   [ -n "$TASKS_DIR" ] && echo "INFO tasks 폴더 추정: $TASKS_DIR"
 fi
 TASKS_DIR="${TASKS_DIR//\\//}"
